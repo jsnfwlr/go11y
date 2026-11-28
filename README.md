@@ -11,7 +11,7 @@ go11y wraps the Go standard lib slog package, so it's structured logging with JS
 
 ```go
 ctx := context.Background()
-cfg := go11y.CreateConfig(go11y.Info, "", "postgres://user:pass@localhost:5234/database_name", "serviceName". []string{}, []string{})
+cfg := go11y.CreateConfig(go11y.LevelInfo, "", "postgres://user:pass@localhost:5234/database_name", "serviceName". []string{}, []string{})
 
 _, o, _ := go11y.Initialise(ctx, cfg, os.Stdout, os.Strerr, "arg1", "val1")
 o.Info("structured logging", "arg2", "val2")
@@ -38,7 +38,7 @@ go11y has been expanded to cover integrated tracing by calling the Span() functi
 
 ```go
 ctx := context.Background()
-cfg := go11y.CreateConfig(go11y.Info, "http://otelcollector:8080", "postgres://user:pass@localhost:5234/database_name", "serviceName". []string{}, []string{})
+cfg := go11y.CreateConfig(go11y.LevelInfo, "http://otelcollector:8080", "postgres://user:pass@localhost:5234/database_name", "serviceName". []string{}, []string{})
 
 ctx, _, _ = go11y.Initialise(ctx, cfg, os.Stdout, os.Stderr)
 tracer := otel.Tracer("packageName")
