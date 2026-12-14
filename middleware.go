@@ -58,6 +58,11 @@ func SetRequestIDMiddleware(next http.Handler) http.Handler {
 // This middleware does not need to be used if the RequestLoggerMiddlewareMux is being used.
 // This middleware should be added as soon as possible in the chain, ideally after the SetRequestIDMiddleware.
 func ObserverMiddlewareMux(observer *Observer) (observerMiddleware mux.MiddlewareFunc, fault error) {
+	return ObserverMiddleware(observer)
+}
+
+// ObserverMiddleware is a convenience function that returns the ObserverMiddlewareMux for the given observer.
+func ObserverMiddleware(observer *Observer) (middleware func(next http.Handler) http.Handler, fault error) {
 	if observer == nil {
 		return nil, fmt.Errorf("observer cannot be nil")
 	}
@@ -99,6 +104,10 @@ type Origin struct {
 // This middleware should be added as soon as possible in the chain, ideally after the SetRequestIDMiddleware.
 // If this middleware is being used, the ObserverMiddleware does not need to be added separately.
 func RequestLoggerMiddlewareMux(observer *Observer) (loggerMiddleware mux.MiddlewareFunc, fault error) {
+	return RequestLoggerMiddleware(observer)
+}
+
+func RequestLoggerMiddleware(observer *Observer) (middleware func(next http.Handler) http.Handler, fault error) {
 	if observer == nil {
 		return nil, fmt.Errorf("observer cannot be nil")
 	}
