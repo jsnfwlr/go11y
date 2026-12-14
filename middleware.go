@@ -30,7 +30,9 @@ import (
 func SetRequestIDMiddleware(o *Observer, debug bool) (middleware func(next http.Handler) http.Handler, fault error) {
 	mw := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
+			if debug {
+				fmt.Fprintln(os.Stdout, "Initializing RequestID middleware")
+			}
 
 			// Retrieve the request ID from the incoming request headers, if it exists.
 			// If not, generate a new one
@@ -73,12 +75,12 @@ func ObserverMiddleware(o *Observer, debug bool) (middleware func(next http.Hand
 		return nil, fmt.Errorf("observer cannot be nil")
 	}
 
-	if debug {
-		fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
-	}
-
 	mw := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if debug {
+				fmt.Fprintln(os.Stdout, "Initializing Observer middleware")
+			}
+
 			o, err := Reset(o)
 			if err != nil {
 				Error("could not reset go11y observer in observer middleware", err, SeverityHighest)
@@ -122,12 +124,11 @@ func RequestLoggerMiddleware(observer *Observer, debug bool) (middleware func(ne
 		return nil, fmt.Errorf("observer cannot be nil")
 	}
 
-	if debug {
-		fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
-	}
-
 	mw := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if debug {
+				fmt.Fprintln(os.Stdout, "Initializing RequestLogger middleware")
+			}
 			// Log&Trace the request
 			prop := otel.GetTextMapPropagator()
 			rCtx := prop.Extract(r.Context(), propagation.HeaderCarrier(r.Header))
