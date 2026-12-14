@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"time"
 	"uuid"
 
@@ -26,29 +27,34 @@ import (
 // It also adds the requestID to the response headers and ensures that the request ID is available in the request
 // context for downstream handlers.
 // This middleware should be added first in the middleware chain.
-func SetRequestIDMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Retrieve the request ID from the incoming request headers, if it exists.
-		// If not, generate a new one
-		requestIDUUID, err := GetHTTPRequestID(r)
-		var requestID string
-		if err != nil {
-			requestID = uuid.New().String()
-		} else {
-			requestID = requestIDUUID.String()
-		}
+func SetRequestIDMiddleware(o *Observer, debug bool) (middleware func(next http.Handler) http.Handler, fault error) {
+	mw := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
 
-		// Set the request ID in the context
-		ctx := context.WithValue(r.Context(), RequestIDInstance, requestID)
+			// Retrieve the request ID from the incoming request headers, if it exists.
+			// If not, generate a new one
+			requestIDUUID, err := GetHTTPRequestID(r)
+			var requestID string
+			if err != nil {
+				requestID = uuid.New().String()
+			} else {
+				requestID = requestIDUUID.String()
+			}
 
-		// Set the request ID in the response header
-		w.Header().Set(RequestIDHeader, requestID)
+			// Set the request ID in the context
+			ctx := context.WithValue(r.Context(), RequestIDInstance, requestID)
 
-		r = r.WithContext(ctx)
+			// Set the request ID in the response header
+			w.Header().Set(RequestIDHeader, requestID)
 
-		// Call the next handler with the new context
-		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+			r = r.WithContext(ctx)
+
+			// Call the next handler with the new context
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+	return mw, nil
 }
 
 // ObserverMiddlewareMux is a middleware that adds the go11y Observer to the request context
@@ -57,19 +63,23 @@ func SetRequestIDMiddleware(next http.Handler) http.Handler {
 // If the Observer cannot be retrieved from the provided context, an error is returned.
 // This middleware does not need to be used if the RequestLoggerMiddlewareMux is being used.
 // This middleware should be added as soon as possible in the chain, ideally after the SetRequestIDMiddleware.
-func ObserverMiddlewareMux(observer *Observer) (observerMiddleware mux.MiddlewareFunc, fault error) {
-	return ObserverMiddleware(observer)
+func ObserverMiddlewareMux(observer *Observer, debug bool) (observerMiddleware mux.MiddlewareFunc, fault error) {
+	return ObserverMiddleware(observer, debug)
 }
 
 // ObserverMiddleware is a convenience function that returns the ObserverMiddlewareMux for the given observer.
-func ObserverMiddleware(observer *Observer) (middleware func(next http.Handler) http.Handler, fault error) {
-	if observer == nil {
+func ObserverMiddleware(o *Observer, debug bool) (middleware func(next http.Handler) http.Handler, fault error) {
+	if o == nil {
 		return nil, fmt.Errorf("observer cannot be nil")
+	}
+
+	if debug {
+		fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
 	}
 
 	mw := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			o, err := Reset(observer)
+			o, err := Reset(o)
 			if err != nil {
 				Error("could not reset go11y observer in observer middleware", err, SeverityHighest)
 				http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -103,13 +113,17 @@ type Origin struct {
 // If the request context does not already contain a go11y Observer, it is added to the context.
 // This middleware should be added as soon as possible in the chain, ideally after the SetRequestIDMiddleware.
 // If this middleware is being used, the ObserverMiddleware does not need to be added separately.
-func RequestLoggerMiddlewareMux(observer *Observer) (loggerMiddleware mux.MiddlewareFunc, fault error) {
-	return RequestLoggerMiddleware(observer)
+func RequestLoggerMiddlewareMux(observer *Observer, debug bool) (loggerMiddleware mux.MiddlewareFunc, fault error) {
+	return RequestLoggerMiddleware(observer, debug)
 }
 
-func RequestLoggerMiddleware(observer *Observer) (middleware func(next http.Handler) http.Handler, fault error) {
+func RequestLoggerMiddleware(observer *Observer, debug bool) (middleware func(next http.Handler) http.Handler, fault error) {
 	if observer == nil {
 		return nil, fmt.Errorf("observer cannot be nil")
+	}
+
+	if debug {
+		fmt.Fprintln(os.Stdout, "Initializing Observer middleware with observer")
 	}
 
 	mw := func(next http.Handler) http.Handler {

@@ -165,12 +165,17 @@ func prepareServer(t *testing.T, observer *go11y.Observer, postStarted, postSlee
 	rtr := mux.NewRouter()
 
 	// 🔖 Get middleware for logging all requests
-	requestLoggerMiddleware, err := go11y.RequestLoggerMiddlewareMux(observer)
+	requestLoggerMiddleware, err := go11y.RequestLoggerMiddlewareMux(observer, false)
 	if err != nil {
 		t.Fatalf("could not get request logger middleware: %v", err)
 	}
 
-	rtr.Use(go11y.SetRequestIDMiddleware, requestLoggerMiddleware)
+	setRequestMiddleware, err := go11y.SetRequestIDMiddleware(observer, false)
+	if err != nil {
+		t.Fatalf("could not get set request ID middleware: %v", err)
+	}
+
+	rtr.Use(setRequestMiddleware, requestLoggerMiddleware)
 	rtr.Path("/").Handler(requestHandler(postStarted, postSleeping, getCompleted)).Methods(http.MethodGet, http.MethodPost)
 	return ServerConfig{
 		Address: Address,

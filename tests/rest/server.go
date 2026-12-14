@@ -122,9 +122,14 @@ func newServerInstance(ctx context.Context, port string) (server *ServerInstance
 	rtr := mux.NewRouter()
 
 	// Get middleware for logging all requests
-	requestLoggerMiddleware, err := go11y.RequestLoggerMiddlewareMux(o)
+	requestLoggerMiddleware, err := go11y.RequestLoggerMiddlewareMux(o, false)
 	if err != nil {
 		return nil, fmt.Errorf("could not create request logger middleware: %w", err)
+	}
+
+	setRequestIDMiddleware, err := go11y.SetRequestIDMiddleware(o, false)
+	if err != nil {
+		return nil, fmt.Errorf("could not create set request ID middleware: %w", err)
 	}
 
 	rh, err := newRestHandler(ctx, port)
@@ -133,7 +138,7 @@ func newServerInstance(ctx context.Context, port string) (server *ServerInstance
 	}
 
 	mainRouter := rtr.NewRoute().Subrouter()
-	mainRouter.Use(go11y.SetRequestIDMiddleware, requestLoggerMiddleware)
+	mainRouter.Use(setRequestIDMiddleware, requestLoggerMiddleware)
 
 	mainRouter.Path("/widget/{widgetID}").Handler(rh.FindWidget(ctx)).Methods(http.MethodGet)
 	mainRouter.Path("/widget/{widgetID}").Handler(rh.UpdateWidget(ctx)).Methods(http.MethodPut)
